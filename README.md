@@ -115,10 +115,28 @@ broker(:8000) を自動的に呼びます（`PUBLIC_HOST` から `VITE_BROKER_UR
   PYTHON=python3.11 make demo   # 上で取得した PUBLIC_HOST を使って起動
   ```
 
+## 登場人物（実物とモック）
+
+主役の **Vault Enterprise は実物** で、OBO/RAR トークンを実際に検証・認可し、実 PostgreSQL へ動的資格情報を
+発行します。その周辺（IdP・認可サーバ・承認 UI など）は、流れを見せるための **モック** です。
+
+| 登場人物 | 区分 | 概要（実運用での例） |
+|----------|------|----------------------|
+| **Vault Enterprise**（OAuth RS + Agent Registry） | 実物 | 主役。JWT 検証・identity 解決・`subject ∩ ceiling ∩ RAR` 判定・動的資格情報の発行を実際に行う |
+| **PostgreSQL** | 実物 | 実 DB。許可時に動的ロールで実際に接続・SELECT できる |
+| **IdP**（ユーザー認証 / ID トークン発行） | モック | 実運用では Microsoft Entra ID・Okta など |
+| **認可サーバ / Token Exchange**（OBO・RAR 発行） | モック | RFC 8693。実運用では Okta・Auth0・Entra など |
+| **承認ポップアップ**（人間の委任同意） | モック | 実運用では Okta Verify・Entra の承認プロンプトなど |
+| **AI Agent**（`credit-agent`） | モック | 委任を受けて動くエージェント役。実運用では実際の AI エージェント / アプリ |
+| **人間ユーザー**（`rm-alice` / `rm-carol`） | デモ用 ID | 委任元の人間。実運用では IdP 上の実ユーザー |
+| **broker (FastAPI) / GUI (React)** | デモ基盤 | 上記モックを束ね、Vault にトークンを提示して全体を可視化する土台 |
+
 ## 認可モデル（OBO / RAR のコア）
 
 OBO では `sub`=人間 / `act.sub`=Agent（RFC 8693）の委任 JWT に **RAR（RFC 9396 `authorization_details`）**
 を付けて Vault に提示し、Vault が `subject baseline ∩ agent ceiling ∩ RAR` を評価します。
+
+![認可モデル: permitted = subject baseline ∩ agent ceiling ∩ RAR（3つの積集合だけが許可される）](images/authorization-model.svg)
 
 | 主体 | 種別 | ポリシー | 読める範囲 |
 |------|------|----------|-----------|

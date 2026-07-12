@@ -74,29 +74,53 @@ done
 echo " ok"
 
 # 2) Vault -------------------------------------------------------------------
+if ! command -v vault >/dev/null 2>&1; then
+  echo "[start] ERROR: 'vault' not found in PATH. Install Vault Enterprise (2.0.3-ent+) first (see README 前提)." >&2
+  exit 1
+fi
 if vault status >/dev/null 2>&1; then
   echo "[start] Vault already running at ${VAULT_ADDR}"
 else
-  echo "[start] starting dev-mode Vault..."
+  echo "[start] starting dev-mode Vault ($(vault version 2>/dev/null | head -n1))..."
   # Vault Enterprise license is expected from the environment (prerequisite):
   #   VAULT_LICENSE (license string) or VAULT_LICENSE_PATH (path to .hclic).
   # As a convenience, fall back to a repo-local ./vault.hclic if present
   # (that file is gitignored and never published).
+  # Expand a leading '~' that may have been set as a literal (quoted) string,
+  # e.g. export VAULT_LICENSE_PATH="~/vault.hclic" (Vault won't expand it).
+  if [[ -n "${VAULT_LICENSE_PATH:-}" ]]; then
+    export VAULT_LICENSE_PATH="${VAULT_LICENSE_PATH/#\~/$HOME}"
+  fi
   if [[ -z "${VAULT_LICENSE:-}" && -z "${VAULT_LICENSE_PATH:-}" ]]; then
     if [[ -f "${ROOT}/vault.hclic" ]]; then
       export VAULT_LICENSE_PATH="${ROOT}/vault.hclic"
       echo "[start] using repo-local license: ${VAULT_LICENSE_PATH}"
     else
-      echo "[start] WARNING: no VAULT_LICENSE / VAULT_LICENSE_PATH in the environment" >&2
-      echo "[start]          and no ./vault.hclic found — Vault Enterprise will not start." >&2
+      echo "[start] ERROR: no VAULT_LICENSE / VAULT_LICENSE_PATH set and no ./vault.hclic." >&2
+      echo "[start]        Vault Enterprise needs a license (see README 前提). e.g.:" >&2
+      echo "[start]          export VAULT_LICENSE_PATH=\"\$HOME/vault.hclic\"" >&2
+      exit 1
     fi
+  elif [[ -z "${VAULT_LICENSE:-}" && ! -f "${VAULT_LICENSE_PATH}" ]]; then
+    echo "[start] ERROR: VAULT_LICENSE_PATH='${VAULT_LICENSE_PATH}' does not exist." >&2
+    echo "[start]        Use an absolute path and avoid a quoted '~' (e.g. \$HOME/vault.hclic)." >&2
+    exit 1
   fi
   vault server -dev -dev-root-token-id=root \
     -dev-listen-address=127.0.0.1:8200 >"${ROOT}/.vault-dev.log" 2>&1 &
   STARTED_VAULT=$!
   for _ in $(seq 1 40); do vault status >/dev/null 2>&1 && break; sleep 0.5; done
   if ! vault status >/dev/null 2>&1; then
-    echo "[start] ERROR: Vault did not become ready. See ${ROOT}/.vault-dev.log" >&2
+    echo "[start] ERROR: Vault did not become ready. Last lines of .vault-dev.log:" >&2
+    echo "-----------------------------------------------------------------------" >&2
+    tail -n 30 "${ROOT}/.vault-dev.log" >&2 || true
+    echo "-----------------------------------------------------------------------" >&2
+    if grep -qi 'license' "${ROOT}/.vault-dev.log" 2>/dev/null; then
+      echo "[start] HINT: this looks like a license problem. On this host set the license:" >&2
+      echo "[start]   export VAULT_LICENSE_PATH=/path/to/vault.hclic     # またはライセンス文字列を" >&2
+      echo "[start]   export VAULT_LICENSE=\"\$(cat /path/to/vault.hclic)\"" >&2
+      echo "[start] その後 make demo を再実行してください（vault.hclic は公開リポジトリに含まれません）。" >&2
+    fi
     exit 1
   fi
 fi
