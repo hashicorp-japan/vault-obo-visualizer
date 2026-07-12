@@ -1,0 +1,66 @@
+# --- Secrets / licenses (NEVER commit) ---
+vault.hclic
+*.hclic
+.vault-token
+
+# --- Demo signing keys ---
+keys/
+*.pem
+
+# --- Vault audit logs ---
+*.log
+audit*.log
+
+# --- OS junk ---
+.DS_Store
+
+# --- Not published in this public repo ---
+# Design/handoff notes (contain internal AI working notes) and the bundled
+# reference-implementation + slide deck. Kept locally, excluded from the push.
+# NOTE: docker/postgres/init.sql (the DB seed) lives OUTSIDE these paths so a
+# fresh clone can still run the demo.
+/docs/
+/assets/
+
+# --- Python ---
+server/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# --- Node / React ---
+web/node_modules/
+web/dist/
+web/.vite/
+
+# --- Env ---
+.env
+.env.local
+
+# --- Agentic coding / local notes & memory (never publish) ---
+# Throwaway notes you or an AI agent keep while iterating. Keep them local by
+# putting them under one of these dirs, or by using the *.local.md suffix.
+.notes/
+.agent/
+.ai/
+.scratch/
+scratch/
+plan.md
+PLAN.md
+TODO.local.md
+NOTES.local.md
+*.local.md
+# This repo's AI handoff/memory doc (kept locally, not published):
+docs/HANDOFF.md
+
+# --- AI assistant / tool artifacts ---
+# Uncomment the ones your team does NOT want to share. Note: some AI context
+# files (e.g. shared steering/rules docs) are committed on purpose - don't
+# blanket-ignore those.
+# .cursor/
+# .aider*
+# .claude/
+# CLAUDE.md
+# .windsurf/
+# .continue/

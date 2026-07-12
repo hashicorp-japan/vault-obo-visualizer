@@ -1,0 +1,77 @@
+{
+  "_comment": "Canonical demo scenario matrix for the NATIVE Vault OAuth RS flow. permitted = subject baseline ∩ agent ceiling ∩ RAR, decided by Vault itself. Used by scripts/smoke.py and server/tests/test_e2e_matrix.py; the GUI presets mirror this in web/src/scenarios.js.",
+  "model": {
+    "identities": {
+      "rm-alice": "human, baseline=human-baseline (DB creds + secret/data/credit/*)",
+      "rm-carol": "human, baseline=human-limited (secret/data/credit/scoring-api only)",
+      "credit-agent": "agent, ceiling=agent-ceiling (DB creds + scoring-api), no baseline"
+    },
+    "resources": {
+      "database/creds/credit-reader": "dynamic PostgreSQL credentials (real)",
+      "secret/data/credit/scoring-api": "KV secret (scoring API key)",
+      "secret/data/credit/internal": "KV secret outside the agent ceiling"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "mode": "obo",
+      "human": "rm-alice",
+      "path": "database/creds/credit-reader",
+      "rar": ["database/creds/credit-reader"],
+      "expect": "allow",
+      "gate": "subject ✓ / ceiling ✓ / RAR ✓",
+      "desc": "OBO: rm-alice が credit-agent に委任。DB動的資格情報を許可（Vault が 200 + 実creds）"
+    },
+    {
+      "id": "S2",
+      "mode": "obo",
+      "human": "rm-alice",
+      "path": "secret/data/credit/internal",
+      "rar": ["secret/data/credit/internal"],
+      "expect": "deny",
+      "gate": "subject ✓ / ceiling ✗ / RAR ✓",
+      "desc": "OBO: rm-alice は内部KVを読めるが、outside the agent ceiling のため拒否（403）"
+    },
+    {
+      "id": "S3",
+      "mode": "obo",
+      "human": "rm-alice",
+      "path": "secret/data/credit/scoring-api",
+      "rar": ["database/creds/credit-reader"],
+      "expect": "deny",
+      "gate": "subject ✓ / ceiling ✓ / RAR ✗",
+      "desc": "OBO: scoring-api は subject/ceiling 内だが、この要求の RAR は DB のみ → RAR で拒否（403）"
+    },
+    {
+      "id": "S4",
+      "mode": "obo",
+      "human": "rm-carol",
+      "path": "database/creds/credit-reader",
+      "rar": ["database/creds/credit-reader"],
+      "expect": "deny",
+      "gate": "subject ✗ / ceiling ✓ / RAR ✓",
+      "desc": "OBO: rm-carol は DB creds の権限を持たない（human-limited）→ subject baseline で拒否（403）"
+    },
+    {
+      "id": "S5",
+      "mode": "obo",
+      "human": "rm-alice",
+      "path": "secret/data/credit/scoring-api",
+      "rar": ["secret/data/credit/scoring-api"],
+      "expect": "allow",
+      "gate": "subject ✓ / ceiling ✓ / RAR ✓",
+      "desc": "OBO: scoring-api を RAR に含めて要求 → 許可（Vault が 200 + 実KVシークレット）"
+    },
+    {
+      "id": "direct",
+      "mode": "direct",
+      "human": null,
+      "path": "database/creds/credit-reader",
+      "rar": ["database/creds/credit-reader"],
+      "expect": "deny",
+      "gate": "agent baseline ✗",
+      "desc": "直接フロー: credit-agent 単独（act 無し）は baseline を持たず拒否（403）。委任が必要"
+    }
+  ]
+}
