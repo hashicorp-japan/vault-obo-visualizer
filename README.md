@@ -85,7 +85,7 @@ EC2 などの AL2023 インスタンス上で動かし、手元のブラウザ�
 ```bash
 # 0) 前提ツール（AL2023）。既定の python3 は 3.9 のため 3.11 を「追加」で入れる
 #    （既定の python3 を 3.11 に置き換えると dnf が壊れるので置き換えないこと）
-sudo dnf install -y git docker python3.11 python3.11-pip nodejs npm
+sudo dnf install -y git docker python3.11 python3.11-pip nodejs npm make
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"    # 反映のため一度ログインし直す（または newgrp docker）
 
