@@ -7,14 +7,14 @@ OAuth Resource Server（Native AI Agent Support）** がリクエストごとに
 permitted = subject baseline  ∩  agent ceiling  ∩  RAR
 ```
 
-を評価する様子を GUI で可視化するデモです。許可されれば **実 PostgreSQL の動的資格情報**や KV
+を評価する様子を GUI で可視化するデモです。許可されれば ** PostgreSQL の動的資格情報**や KV
 シークレットが払い出され、範囲外は Vault が `403` で拒否します。判定は broker ではなく **Vault 自身**
 が行い、GUI では JWT の生値・デコード、Vault API トレース、監査ログを確認できます。
 
 ## 前提
 
-このデモは **Vault Enterprise の Native AI Agent Support** を使います。次の 2 点は **用意済み** で
-あることを前提とし、本 README では取得・インストール手順を扱いません。
+このデモは **Vault Enterprise の Native AI Agent Support** を使います。次の 2 点は **設定済み** で
+あることを前提とします。
 
 1. **Vault Enterprise `2.0.3-ent` 以上**（Native AI Agent Support 対応ビルド）がインストール済みで、
    `vault` コマンドが PATH にあること。`vault version` で確認できます。
@@ -24,29 +24,24 @@ permitted = subject baseline  ∩  agent ceiling  ∩  RAR
    - `VAULT_LICENSE_PATH` … `.hclic` ファイルへの絶対パス
 
    ```bash
-   # 例（どちらか一方。シェルの ~/.zshrc / ~/.bashrc に入れておくと便利）
    export VAULT_LICENSE_PATH="/path/to/vault.hclic"
    # もしくは
    export VAULT_LICENSE="$(cat /path/to/vault.hclic)"
    ```
 
    > 補足: 上記が未設定でもリポジトリ直下に `vault.hclic` があればフォールバックとして読み込みます
-   > （`.gitignore` 済みで公開されません）。公開アプリとしては環境変数方式を推奨します。
-
-そのうえで、OS ごとに **Docker**（PostgreSQL 16 コンテナ用）、**Python 3.11 以上**、
-**Node.js 18 以上** / npm、**git** を用意します（手順は次章に含まれます）。
 
 ---
 
-## セットアップ（ゼロから）
+## セットアップと起動手順
 
 `make demo` が **Postgres(コンテナ) → Vault(dev) → broker(:8000) → bootstrap → GUI(:5173)** を
-一括起動します。異なるのは「どこからアクセスするか」だけです。
+一括起動します。
 
-| 環境 | バインド | アクセス先 | 切り替え |
-|------|----------|-----------|----------|
-| **macOS** | `127.0.0.1`（loopback） | ローカルブラウザで `http://127.0.0.1:5173` | 既定 |
-| **Amazon Linux 2023** | broker/GUI を `0.0.0.0` で公開 | 手元ブラウザで `http://<パブリックIP>:5173` | `PUBLIC_HOST=<パブリックIP>` |
+| 環境 | バインド | アクセス先 |
+|------|----------|-----------|
+| **macOS** | `127.0.0.1`（loopback） | ローカルブラウザで `http://127.0.0.1:5173` |
+| **Amazon Linux 2023** | broker/GUI を `0.0.0.0` で公開 | 手元ブラウザで `http://<パブリックIP>:5173` |
 
 いずれも **Vault(:8200) と Postgres(:5432) は loopback のまま** です（ブラウザは broker だけと通信し、
 broker だけが Vault と通信するため、外部に出すのは broker と GUI のみ）。
@@ -55,17 +50,16 @@ broker だけが Vault と通信するため、外部に出すのは broker と 
 
 ```bash
 # 0) 前提ツール（未導入なら）。Homebrew を使う例。Docker は Docker Desktop か colima のどちらか
-brew install python@3.11 node git
+brew install python@3.11 node git make
 brew install colima docker   # Docker Desktop を使う場合は不要
 colima start                 # Docker Desktop を使う場合は不要
 
 # 1) 取得
-git clone <your-repo-url> vault-demo
-cd vault-demo
+git clone https://github.com/hashicorp-japan/vault-obo-visualizer
+cd vault-obo-visualizer
 
 # 2) 依存インストール（venv + npm）
-make setup
-#   python3 が 3.11 未満なら:  make setup PYTHON=python3.11
+make setup PYTHON=python3.11
 
 # 3) 一括起動（localhost）
 make demo
@@ -83,21 +77,23 @@ EC2 などの AL2023 インスタンス上で動かし、手元のブラウザ�
 先に「[セキュリティ注意](#セキュリティ注意重要)」を必ず読んでください。
 
 ```bash
-# 0) 前提ツール（AL2023）。既定の python3 は 3.9 のため 3.11 を「追加」で入れる
+# 0) 前提ツール（AL2023）。既定の python3 は 3.9 のため 3.11 を追加で入れる
 #    （既定の python3 を 3.11 に置き換えると dnf が壊れるので置き換えないこと）
 sudo dnf install -y git docker python3.11 python3.11-pip nodejs npm make
 sudo systemctl enable --now docker
-sudo usermod -aG docker "$USER"    # 反映のため一度ログインし直す（または newgrp docker）
+sudo usermod -aG docker "$USER"
+
+# Dockerのグループ反映のため、ログアウトして再ログイン。また.bashrcなどでVaultのライセンスファイルをexportしていない場合は再設定が必要なので念の為注意
 
 # 1) 取得
-git clone <your-repo-url> vault-demo
-cd vault-demo
+git clone https://github.com/hashicorp-japan/vault-obo-visualizer
+cd vault-obo-visualizer
 
 # 2) 依存インストール（venv は python3.11 で作る）
 make setup PYTHON=python3.11
 
 # 3) 一括起動（0.0.0.0 で公開）。PUBLIC_HOST にこのインスタンスのパブリックIPを指定
-PUBLIC_HOST=<パブリックIP> PYTHON=python3.11 make demo
+PUBLIC_HOST=<EC2のパブリックIP> PYTHON=python3.11 make demo
 ```
 
 起動後、手元のブラウザで **http://\<パブリックIP\>:5173** を開きます。GUI は同じパブリックIPの
@@ -115,14 +111,13 @@ broker(:8000) を自動的に呼びます（`PUBLIC_HOST` から `VITE_BROKER_UR
   PYTHON=python3.11 make demo   # 上で取得した PUBLIC_HOST を使って起動
   ```
 
-## 登場人物（実物とモック）
+## 登場人物
 
-主役の **Vault Enterprise は実物** で、OBO/RAR トークンを実際に検証・認可し、実 PostgreSQL へ動的資格情報を
-発行します。その周辺（IdP・認可サーバ・承認 UI など）は、流れを見せるための **モック** です。
+主役の Vault Enterprise(実サーバ) は、OBO/RAR トークンを実際に検証・認可し、PostgreSQL(実サーバ) へ動的資格情報を発行します。その周辺（IdP・認可サーバ・承認 UI など）は、流れを見せるための **モック** です。
 
 | 登場人物 | 区分 | 概要（実運用での例） |
 |----------|------|----------------------|
-| **Vault Enterprise**（OAuth RS + Agent Registry） | 実物 | 主役。JWT 検証・identity 解決・`subject ∩ ceiling ∩ RAR` 判定・動的資格情報の発行を実際に行う |
+| **Vault Enterprise**（OAuth RS + Agent Registry） | 実物 | JWT 検証・identity 解決・`subject ∩ ceiling ∩ RAR` 判定・動的資格情報の発行を実際に行う |
 | **PostgreSQL** | 実物 | 実 DB。許可時に動的ロールで実際に接続・SELECT できる |
 | **IdP**（ユーザー認証 / ID トークン発行） | モック | 実運用では Microsoft Entra ID・Okta など |
 | **認可サーバ / Token Exchange**（OBO・RAR 発行） | モック | RFC 8693。実運用では Okta・Auth0・Entra など |
@@ -181,16 +176,6 @@ Browser (GUI :5173) → FastAPI broker (:8000) → Vault Enterprise (:8200) → 
 各実行で、フロー図・JWT の生値/デコード・Vault の判定（200/403）と 3 ゲート内訳・API トレース・
 監査ログが画面に表示されます。
 
-## テスト
-
-```bash
-make test    # server(pytest) + web(vitest)
-make smoke   # 起動中の broker にシナリオ S1〜direct を流し Vault の判定を検証
-```
-
-ネイティブ連携テストは Vault と broker が起動しているときのみ実行され、そうでなければ自動 skip します。
-`scripts/native_check.py` は Vault 単体でネイティブ解決を確認する自己完結チェックです。
-
 ## セキュリティ注意（重要）
 
 このデモは **教育用** です。**dev-mode Vault + root トークン + デモ用署名鍵** を使い、broker / GUI に
@@ -202,13 +187,16 @@ make smoke   # 起動中の broker にシナリオ S1〜direct を流し Vault �
   - **使い捨てのインスタンス** で動かし、デモが終わったら **破棄** する。
   - 実在の機密や本番シークレット、本番ライセンス運用には使わない（払い出される値はすべてデモ用）。
   - 認証・TLS が無いため、恒常運用や不特定多数への公開はしない。
-- `vault.hclic`（ライセンス）/ `keys/*.pem` / 監査ログ / `.env` は `.gitignore` 済みで公開されません。
 - 本番転用時は、実 IdP/AS、broker の認証認可、鍵管理（KMS/HSM）、監査保護、TLS が別途必要です。
 
 ## トラブルシュート
 
 - **Docker が動いていない**: `make demo` は Postgres コンテナを使います。`colima start`（または
   Docker Desktop 起動）後に再実行してください。
+- **Docker は起動済みなのに「Docker is not running」/ permission denied**（AL2023 で頻出）:
+  `sudo usermod -aG docker "$USER"` の直後は、追加した docker グループが**今のシェルに反映されていません**。
+  `newgrp docker`（または一度ログアウト→再ログイン）してから `make demo` を再実行してください。
+  `docker info` がエラーなく通れば反映済みです（再ログインした場合は `VAULT_LICENSE_PATH` を再設定）。
 - **Vault が起動しない / 機能が無い**: `vault version` が `2.0.3-ent` 以上か、ライセンス
   （`VAULT_LICENSE` / `VAULT_LICENSE_PATH`）が設定済みかを確認してください。
 - **`403 no alias found` 等でネイティブ解決が通らない**: `external_id` バインディング（entity/alias の

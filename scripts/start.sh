@@ -51,7 +51,19 @@ trap cleanup EXIT INT TERM
 
 # 1) PostgreSQL (Docker) ------------------------------------------------------
 if ! docker info >/dev/null 2>&1; then
-  echo "[start] ERROR: Docker is not running. Start it first (e.g. 'colima start' or Docker Desktop), then re-run." >&2
+  # Distinguish "daemon down" from "daemon up but this shell can't reach the socket".
+  # The permission-denied case is common on Amazon Linux 2023 right after
+  # `usermod -aG docker $USER`: the new group only applies to a fresh login shell
+  # (or after `newgrp docker`), so the current shell still can't use the socket.
+  docker_err="$(docker info 2>&1 1>/dev/null || true)"
+  if printf '%s' "${docker_err}" | grep -qi 'permission denied'; then
+    echo "[start] ERROR: cannot reach the Docker daemon socket: permission denied." >&2
+    echo "[start]        Docker IS running, but this shell is not in the 'docker' group yet." >&2
+    echo "[start]        Fix: run 'newgrp docker' (or log out and back in), then re-run make demo." >&2
+    echo "[start]        (Added via 'sudo usermod -aG docker \$USER'; it only takes effect in a new login shell.)" >&2
+  else
+    echo "[start] ERROR: Docker is not running. Start it first (e.g. 'sudo systemctl start docker', 'colima start', or Docker Desktop), then re-run." >&2
+  fi
   exit 1
 fi
 if docker ps --format '{{.Names}}' | grep -qx "${PG_CONTAINER}"; then
